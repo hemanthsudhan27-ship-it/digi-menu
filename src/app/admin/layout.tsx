@@ -2,13 +2,14 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { LayoutDashboard, UtensilsCrossed, ClipboardList, Receipt } from 'lucide-react';
+import { LayoutDashboard, UtensilsCrossed, ClipboardList, Receipt, QrCode } from 'lucide-react';
 
 const navItems = [
   { href: '/admin', label: 'Dashboard', icon: LayoutDashboard },
   { href: '/admin/menu', label: 'Menu', icon: UtensilsCrossed },
   { href: '/admin/orders', label: 'Live Orders', icon: ClipboardList },
   { href: '/admin/billing', label: 'Billing', icon: Receipt },
+  { href: '/admin/qr', label: 'Tables & QR', icon: QrCode },
 ];
 
 export default function AdminLayout({ children }: { children: React.ReactNode }) {

@@ -27,6 +27,7 @@ export interface MenuItem {
 export interface CartItem {
   menuItem: MenuItem;
   quantity: number;
+  notes?: string;
 }
 
 export interface OrderItem {
@@ -34,6 +35,7 @@ export interface OrderItem {
   name: string;
   price: number;
   quantity: number;
+  notes?: string;
 }
 
 export interface Order {
