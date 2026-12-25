@@ -81,9 +81,10 @@ export interface Table {
   number: number;
   tableNo: number;
   capacity: number;
-  status: 'available' | 'occupied' | string;
+  status: 'available' | 'occupied' | 'reserved' | string;
   isOccupied: boolean;
   qrCodeUrl?: string | null;
+  orderCount?: number;
   currentOrderId?: string;
 }
 

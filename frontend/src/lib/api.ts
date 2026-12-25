@@ -142,6 +142,8 @@ interface RawTable {
   capacity?: number;
   status?: string;
   qrCodeUrl?: string | null;
+  orderCount?: number;
+  _count?: { orders?: number };
 }
 
 export function normalizeTable(raw: RawTable): Table {
@@ -154,6 +156,7 @@ export function normalizeTable(raw: RawTable): Table {
     status,
     isOccupied: status !== 'available',
     qrCodeUrl: raw.qrCodeUrl,
+    orderCount: raw.orderCount ?? raw._count?.orders,
   };
 }
 
@@ -340,11 +343,27 @@ export async function fetchTables(storeSlug?: string): Promise<Table[]> {
 }
 
 export async function createTable(data: {
-  tableNo: number;
+  tableNo?: number;
   capacity: number;
+  status?: 'available' | 'occupied' | 'reserved';
 }): Promise<Table> {
   const raw = await apiRequest<RawTable>('/tables', {
     method: 'POST',
+    body: JSON.stringify(data),
+  });
+  return normalizeTable(raw);
+}
+
+export async function updateTable(
+  id: string,
+  data: {
+    tableNo?: number;
+    capacity?: number;
+    status?: 'available' | 'occupied' | 'reserved';
+  }
+): Promise<Table> {
+  const raw = await apiRequest<RawTable>(`/tables/${id}`, {
+    method: 'PUT',
     body: JSON.stringify(data),
   });
   return normalizeTable(raw);
