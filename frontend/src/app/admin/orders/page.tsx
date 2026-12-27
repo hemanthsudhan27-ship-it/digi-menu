@@ -165,9 +165,9 @@ export default function AdminOrdersPage() {
   return (
     <div>
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6">
-        <div>
-          <div className="flex items-center gap-2.5">
-            <h2 className="text-2xl font-bold text-gray-800">Live Orders</h2>
+        <div className="min-w-0">
+          <div className="flex items-center gap-2.5 flex-wrap">
+            <h2 className="text-xl sm:text-2xl font-bold text-gray-800">Live Orders</h2>
             {userRole === 'kitchen' && (
               <span className="inline-flex items-center gap-1 bg-amber-100 text-amber-800 text-xs font-bold px-2.5 py-1 rounded-full">
                 <ChefHat size={13} /> Kitchen Mode (Preparing → Ready)
@@ -185,7 +185,7 @@ export default function AdminOrdersPage() {
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center flex-wrap gap-2">
           {(userRole === 'admin' || userRole === 'server') && (
             <Link
               href="/admin/take-order"
@@ -244,11 +244,26 @@ export default function AdminOrdersPage() {
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-5">
           {columns.map(({ status, label }) => {
-            const colOrders = orders.filter((o) => o.status === status);
+            const filtered = orders.filter((o) => o.status === status);
+            // FIFO queue ONLY for Preparing: first order started preparing stays on top, latest goes to bottom
+            const colOrders =
+              status === 'preparing'
+                ? [...filtered].sort((a, b) => {
+                    const diff = a.updatedAt.getTime() - b.updatedAt.getTime();
+                    return diff !== 0 ? diff : a.createdAt.getTime() - b.createdAt.getTime();
+                  })
+                : filtered;
             return (
               <div key={status} className="bg-gray-50 rounded-xl p-4">
                 <div className="flex items-center justify-between mb-3">
-                  <h3 className="font-semibold text-gray-700 text-sm">{label}</h3>
+                  <div className="flex items-center gap-1.5">
+                    <h3 className="font-semibold text-gray-700 text-sm">{label}</h3>
+                    {status === 'preparing' && colOrders.length > 0 && (
+                      <span className="text-[10px] font-bold uppercase tracking-wider bg-amber-100 text-amber-800 px-1.5 py-0.5 rounded">
+                        First In First Out
+                      </span>
+                    )}
+                  </div>
                   <span className="text-xs bg-gray-200 text-gray-600 rounded-full px-2 py-0.5 font-medium">
                     {colOrders.length}
                   </span>
@@ -258,7 +273,7 @@ export default function AdminOrdersPage() {
                   {colOrders.length === 0 && (
                     <p className="text-center text-xs text-gray-400 py-8">No orders here</p>
                   )}
-                  {colOrders.map((order) => {
+                  {colOrders.map((order, idx) => {
                     const nextStatus = getNextStatus(order.status);
                     const isUpdating = updatingId === order.id;
 
@@ -267,15 +282,28 @@ export default function AdminOrdersPage() {
                         key={order.id}
                         className={`bg-white border-l-4 ${statusColors[order.status] || 'border-gray-300'} rounded-lg p-4 shadow-sm`}
                       >
-                        <div className="flex items-center justify-between mb-2">
+                        <div className="flex items-center justify-between gap-2 mb-2">
                           <div>
-                            <span className="font-bold text-gray-800 block">
-                              Table {order.tableNo || '?'}
-                            </span>
+                            <div className="flex items-center gap-2">
+                              <span className="font-bold text-gray-800">
+                                Table {order.tableNo || '?'}
+                              </span>
+                              {status === 'preparing' && (
+                                <span
+                                  className={`text-[10px] font-extrabold px-2 py-0.5 rounded-full ${
+                                    idx === 0
+                                      ? 'bg-orange-500 text-white'
+                                      : 'bg-amber-100 text-amber-800'
+                                  }`}
+                                >
+                                  {idx === 0 ? '#1 Priority' : `#${idx + 1} in queue`}
+                                </span>
+                              )}
+                            </div>
                             <span className="text-[11px] font-mono text-gray-400">{order.orderNumber}</span>
                           </div>
                           <span
-                            className={`text-xs px-2 py-0.5 rounded-full font-medium capitalize ${
+                            className={`text-xs px-2 py-0.5 rounded-full font-medium capitalize flex-shrink-0 ${
                               badgeColors[order.status] || 'bg-gray-100 text-gray-700'
                             }`}
                           >
@@ -286,11 +314,11 @@ export default function AdminOrdersPage() {
                         <ul className="text-sm text-gray-600 mb-3 space-y-1">
                           {order.items.map((item, idx) => (
                             <li key={item.id || idx}>
-                              <div className="flex justify-between">
-                                <span>
+                              <div className="flex justify-between gap-2">
+                                <span className="min-w-0 break-words">
                                   {item.name} × {item.quantity}
                                 </span>
-                                <span className="font-medium">
+                                <span className="font-medium flex-shrink-0">
                                   {formatCurrency(item.price * item.quantity)}
                                 </span>
                               </div>

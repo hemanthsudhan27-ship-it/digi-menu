@@ -59,8 +59,8 @@ export default function Home() {
   }, []);
 
   return (
-    <div className="min-h-screen bg-[#f8f9fa] flex flex-col items-center justify-center p-4">
-      <div className="w-full max-w-lg bg-white rounded-3xl p-6 sm:p-8 shadow-sm border border-gray-100 text-center">
+    <div className="min-h-dvh bg-[#f8f9fa] flex flex-col items-center justify-center p-3 sm:p-4">
+      <div className="w-full max-w-lg sm:max-w-xl bg-white rounded-3xl p-5 sm:p-8 shadow-sm border border-gray-100 text-center">
         {/* Logo */}
         <div className="w-16 h-16 bg-gradient-to-tr from-orange-500 to-amber-500 rounded-3xl flex items-center justify-center text-3xl mx-auto shadow-lg shadow-orange-500/25 mb-4">
           ☕
@@ -87,7 +87,7 @@ export default function Home() {
           </div>
 
           {loading ? (
-            <div className="grid grid-cols-3 gap-2.5">
+            <div className="grid grid-cols-2 min-[400px]:grid-cols-3 gap-2.5">
               {[1, 2, 3, 4, 5, 6].map((n) => (
                 <div key={n} className="h-14 bg-gray-100 rounded-2xl animate-pulse" />
               ))}
@@ -112,17 +112,17 @@ export default function Home() {
           ) : (
             stores.map((store) => (
               <div key={store.id} className="bg-gray-50/70 rounded-2xl p-3.5 border border-gray-100">
-                <div className="flex items-center justify-between mb-2.5">
-                  <span className="text-xs font-extrabold text-gray-800 flex items-center gap-1.5">
-                    <Store size={13} className="text-orange-500" />
-                    {store.name}
+                <div className="flex items-center justify-between gap-2 mb-2.5">
+                  <span className="text-xs font-extrabold text-gray-800 flex items-center gap-1.5 min-w-0 truncate">
+                    <Store size={13} className="text-orange-500 flex-shrink-0" />
+                    <span className="truncate">{store.name}</span>
                   </span>
-                  <span className="text-[10px] font-mono text-gray-400">/{store.slug}</span>
+                  <span className="text-[10px] font-mono text-gray-400 flex-shrink-0">/{store.slug}</span>
                 </div>
                 {store.tables.length === 0 ? (
                   <p className="text-[11px] text-gray-400">No tables added yet.</p>
                 ) : (
-                  <div className="grid grid-cols-3 gap-2">
+                  <div className="grid grid-cols-2 min-[400px]:grid-cols-3 gap-2">
                     {store.tables.map((t) => {
                       const href = store.isDefault ? `/${t.tableNo}` : `/s/${store.slug}/${t.tableNo}`;
                       return (
@@ -147,7 +147,7 @@ export default function Home() {
 
         {/* Admin Links */}
         <div className="mt-7 pt-6 border-t border-gray-100 flex flex-col gap-2">
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid grid-cols-1 min-[360px]:grid-cols-2 gap-2">
             <Link
               href="/admin/login"
               className="py-3 px-4 bg-orange-500 hover:bg-orange-600 text-white rounded-2xl font-bold text-xs flex items-center justify-center gap-2 transition-all shadow-sm"
@@ -161,7 +161,7 @@ export default function Home() {
               <LayoutDashboard size={15} /> Admin Panel
             </Link>
           </div>
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid grid-cols-1 min-[360px]:grid-cols-2 gap-2">
             <Link
               href="/admin/orders"
               className="py-2.5 px-3 bg-gray-50 hover:bg-gray-100 text-gray-700 rounded-xl font-bold text-xs flex items-center justify-center gap-1.5 border border-gray-200 transition-colors"

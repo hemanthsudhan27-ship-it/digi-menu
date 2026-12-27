@@ -569,9 +569,9 @@ export default function AdminQRPage() {
         )}
 
         {/* User-Friendly Add New Table Builder */}
-        <div className="bg-white rounded-2xl shadow-sm p-5 mb-6 border border-orange-200 bg-gradient-to-r from-orange-50/60 to-white">
+        <div className="bg-white rounded-2xl shadow-sm p-4 sm:p-5 mb-6 border border-orange-200 bg-gradient-to-r from-orange-50/60 to-white">
           <form onSubmit={(e) => handleCreateTable(e, false)} className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 flex-1">
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 flex-1">
               {/* Table Number */}
               <div>
                 <div className="flex items-center justify-between mb-1">
@@ -595,7 +595,7 @@ export default function AdminQRPage() {
                   required
                   value={newTableNumber}
                   onChange={(e) => setNewTableNumber(e.target.value)}
-                  className={`w-full px-3 py-2 text-sm font-semibold border rounded-lg focus:outline-none focus:ring-2 ${
+                  className={`w-full px-3 py-2 text-base sm:text-sm font-semibold border rounded-lg focus:outline-none focus:ring-2 ${
                     isNewNumberDuplicate
                       ? 'border-red-300 bg-red-50 focus:ring-red-400'
                       : 'border-gray-200 bg-white focus:ring-orange-400'
@@ -620,7 +620,7 @@ export default function AdminQRPage() {
                     required
                     value={newTableCapacity}
                     onChange={(e) => setNewTableCapacity(parseInt(e.target.value, 10) || 1)}
-                    className="w-20 px-2.5 py-2 text-sm font-semibold border border-gray-200 bg-white rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-400"
+                    className="w-20 px-2.5 py-2 text-base sm:text-sm font-semibold border border-gray-200 bg-white rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-400"
                   />
                   <div className="flex items-center gap-1 flex-wrap">
                     {CAPACITY_PRESETS.map((cap) => (
@@ -775,14 +775,14 @@ export default function AdminQRPage() {
 
                     <p className="text-xs font-semibold text-gray-700">Scan to open Customer Menu</p>
 
-                    <div className="mt-2 flex items-center gap-1.5 bg-gray-50 border border-gray-200 px-2.5 py-1 rounded-lg max-w-full">
-                      <span className="text-[11px] font-mono text-gray-500 truncate max-w-[180px]">
+                    <div className="mt-2 flex items-center gap-1.5 bg-gray-50 border border-gray-200 px-2.5 py-1 rounded-lg w-full max-w-full min-w-0">
+                      <span className="text-[11px] font-mono text-gray-500 truncate min-w-0 flex-1">
                         {tableUrl}
                       </span>
                       <button
                         onClick={() => handleCopyUrl(table.number)}
                         title="Copy URL"
-                        className="text-gray-400 hover:text-gray-700 p-0.5"
+                        className="text-gray-400 hover:text-gray-700 p-0.5 flex-shrink-0"
                       >
                         {isCopied ? <Check size={13} className="text-green-600" /> : <Copy size={13} />}
                       </button>
@@ -829,7 +829,7 @@ export default function AdminQRPage() {
       {editingTable && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 print:hidden">
           <div className="absolute inset-0 bg-black/50" onClick={() => !savingEdit && setEditingTable(null)} />
-          <div className="relative bg-white rounded-2xl shadow-2xl w-full max-w-md p-6">
+          <div className="relative bg-white rounded-2xl shadow-2xl w-full max-w-md max-h-[90dvh] overflow-y-auto p-5 sm:p-6">
             <div className="flex items-center justify-between mb-4">
               <div>
                 <h3 className="text-lg font-bold text-gray-800">Edit Table #{editingTable.number}</h3>
@@ -947,7 +947,7 @@ export default function AdminQRPage() {
       {deletingTarget && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 print:hidden">
           <div className="absolute inset-0 bg-black/50" onClick={() => !deleting && setDeletingTarget(null)} />
-          <div className="relative bg-white rounded-2xl shadow-2xl w-full max-w-sm p-6">
+          <div className="relative bg-white rounded-2xl shadow-2xl w-full max-w-sm max-h-[90dvh] overflow-y-auto p-5 sm:p-6">
             <h3 className="text-lg font-bold text-gray-900">Delete Table #{deletingTarget.number}?</h3>
             <p className="text-xs text-gray-600 mt-1.5">
               This will permanently remove <strong>Table {deletingTarget.number}</strong> ({deletingTarget.capacity} seats) and its QR code from your store.

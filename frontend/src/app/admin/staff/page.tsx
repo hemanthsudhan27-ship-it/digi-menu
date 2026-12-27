@@ -222,9 +222,9 @@ export default function AdminStaffPage() {
 
       {/* Staff List Table */}
       <div className="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
-        <div className="px-5 py-4 border-b border-gray-100 flex items-center justify-between">
+        <div className="px-4 sm:px-5 py-4 border-b border-gray-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <h3 className="font-semibold text-gray-800 text-sm flex items-center gap-2">
-            <ShieldCheck size={16} className="text-orange-500" />
+            <ShieldCheck size={16} className="text-orange-500 flex-shrink-0" />
             Assigned Store Staff Accounts
           </h3>
           <span className="text-xs text-gray-400">Sign in at /admin/login</span>
@@ -236,13 +236,50 @@ export default function AdminStaffPage() {
             <p className="text-sm">Loading staff members...</p>
           </div>
         ) : staff.length === 0 ? (
-          <div className="text-center py-14 text-gray-400">
+          <div className="text-center py-14 text-gray-400 px-4">
             <p className="text-base font-semibold text-gray-600">No staff added yet</p>
             <p className="text-xs mt-1">Click &quot;Add Staff Member&quot; to create Kitchen Staff or Server logins.</p>
           </div>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
+          <>
+            {/* Mobile Staff Cards (< md) */}
+            <div className="md:hidden divide-y divide-gray-100">
+              {staff.map((member) => {
+                const info = ROLE_INFO[member.role] || ROLE_INFO.staff;
+                return (
+                  <div key={member.id} className="p-4 space-y-2.5">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <p className="font-semibold text-sm text-gray-900 truncate">{member.name}</p>
+                        <p className="font-mono text-xs text-gray-500 truncate">{member.email}</p>
+                      </div>
+                      <span className={`px-2.5 py-1 rounded-full text-[11px] font-semibold flex-shrink-0 ${info.badgeClass}`}>
+                        {info.label}
+                      </span>
+                    </div>
+                    <p className="text-xs text-gray-500">{info.desc}</p>
+                    <div className="flex items-center gap-4 pt-1">
+                      <button
+                        onClick={() => openEditModal(member)}
+                        className="inline-flex items-center gap-1 text-xs text-blue-600 hover:text-blue-800 font-medium py-1"
+                      >
+                        <Pencil size={13} /> Edit
+                      </button>
+                      <button
+                        onClick={() => handleDelete(member)}
+                        className="inline-flex items-center gap-1 text-xs text-red-500 hover:text-red-700 font-medium py-1"
+                      >
+                        <Trash2 size={13} /> Remove
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            {/* Tablet & Desktop Table (>= md) */}
+            <div className="hidden md:block overflow-x-auto">
+              <table className="w-full text-sm">
               <thead>
                 <tr className="text-left text-gray-400 text-xs bg-gray-50 border-b border-gray-100">
                   <th className="px-5 py-3 font-medium">Name</th>
@@ -285,8 +322,9 @@ export default function AdminStaffPage() {
                   );
                 })}
               </tbody>
-            </table>
-          </div>
+              </table>
+            </div>
+          </>
         )}
       </div>
 
@@ -294,7 +332,7 @@ export default function AdminStaffPage() {
       {modalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
           <div className="absolute inset-0 bg-black/50" onClick={() => setModalOpen(false)} />
-          <div className="relative bg-white rounded-2xl shadow-2xl w-full max-w-md p-6">
+          <div className="relative bg-white rounded-2xl shadow-2xl w-full max-w-md max-h-[90dvh] overflow-y-auto p-5 sm:p-6">
             <div className="flex items-center justify-between mb-4">
               <h3 className="text-lg font-bold text-gray-800">
                 {editingMember ? 'Edit Staff Member' : 'Add New Staff Member'}
@@ -313,7 +351,7 @@ export default function AdminStaffPage() {
                   value={form.name}
                   onChange={(e) => setForm({ ...form, name: e.target.value })}
                   placeholder="e.g. Chef Arjun"
-                  className="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-400"
+                  className="w-full px-3 py-2 text-base sm:text-sm border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-400"
                 />
               </div>
 
@@ -325,7 +363,7 @@ export default function AdminStaffPage() {
                   value={form.email}
                   onChange={(e) => setForm({ ...form, email: e.target.value })}
                   placeholder="arjun@cafe.com"
-                  className="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-400"
+                  className="w-full px-3 py-2 text-base sm:text-sm border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-400"
                 />
               </div>
 
@@ -339,7 +377,7 @@ export default function AdminStaffPage() {
                   value={form.password}
                   onChange={(e) => setForm({ ...form, password: e.target.value })}
                   placeholder="••••••••"
-                  className="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-400"
+                  className="w-full px-3 py-2 text-base sm:text-sm border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-400"
                 />
               </div>
 
@@ -348,7 +386,7 @@ export default function AdminStaffPage() {
                 <select
                   value={form.role}
                   onChange={(e) => setForm({ ...form, role: e.target.value as StaffRole })}
-                  className="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-400 bg-white"
+                  className="w-full px-3 py-2 text-base sm:text-sm border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-400 bg-white"
                 >
                   <option value="kitchen">Kitchen Staff (kitchen)</option>
                   <option value="server">Server / Waiter (server)</option>

@@ -172,17 +172,17 @@ export default function AdminTakeOrderPage() {
   }
 
   return (
-    <div>
+    <div className={cart.length > 0 ? 'pb-24 lg:pb-0' : ''}>
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6">
         <div>
-          <h2 className="text-2xl font-bold text-gray-800">Take Table Order</h2>
+          <h2 className="text-xl sm:text-2xl font-bold text-gray-800">Take Table Order</h2>
           <p className="text-sm text-gray-500 mt-0.5">
             Select a table, add items, and send the order straight to the kitchen.
           </p>
         </div>
         <button
           onClick={() => router.push('/admin/orders')}
-          className="text-xs font-semibold bg-white border border-gray-200 hover:bg-gray-50 text-gray-700 px-3.5 py-2 rounded-lg shadow-sm"
+          className="self-start sm:self-auto text-xs font-semibold bg-white border border-gray-200 hover:bg-gray-50 text-gray-700 px-3.5 py-2 rounded-lg shadow-sm"
         >
           View Live Orders →
         </button>
@@ -211,7 +211,7 @@ export default function AdminTakeOrderPage() {
             <label className="block text-xs font-bold uppercase tracking-wider text-gray-400 mb-2.5">
               1. Select Table
             </label>
-            <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
+            <div className="grid grid-cols-2 min-[380px]:grid-cols-3 sm:grid-cols-4 md:grid-cols-6 gap-2">
               {tables.map((t) => (
                 <button
                   key={t.id}
@@ -238,7 +238,7 @@ export default function AdminTakeOrderPage() {
                 placeholder="Search dishes..."
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                className="w-full pl-9 pr-3 py-2 text-sm border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-400"
+                className="w-full pl-9 pr-3 py-2 text-base sm:text-sm border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-400"
               />
             </div>
             <div className="flex flex-wrap gap-1.5">
@@ -315,7 +315,7 @@ export default function AdminTakeOrderPage() {
         </div>
 
         {/* Right: Order Ticket Summary */}
-        <div className="bg-white rounded-xl shadow-sm p-5 border border-gray-100 sticky top-6">
+        <div id="order-ticket-panel" className="bg-white rounded-xl shadow-sm p-5 border border-gray-100 lg:sticky lg:top-6">
           <h3 className="font-bold text-gray-800 flex items-center gap-2 pb-3 border-b border-gray-100">
             <ShoppingBag size={18} className="text-orange-500" />
             Order Ticket {selectedTableNo ? `• Table ${selectedTableNo}` : ''}
@@ -350,7 +350,7 @@ export default function AdminTakeOrderPage() {
                   value={notes}
                   onChange={(e) => setNotes(e.target.value)}
                   placeholder="e.g. Less spicy, serve starter first"
-                  className="w-full px-3 py-2 text-xs border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-400"
+                  className="w-full px-3 py-2 text-base sm:text-xs border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-400"
                 />
               </div>
 
@@ -381,6 +381,24 @@ export default function AdminTakeOrderPage() {
           )}
         </div>
       </div>
+
+      {/* Mobile & Tablet Floating Jump-to-Ticket Bar (< lg) */}
+      {cart.length > 0 && (
+        <div className="lg:hidden fixed bottom-[max(1rem,env(safe-area-inset-bottom))] inset-x-3 sm:inset-x-6 z-30">
+          <button
+            type="button"
+            onClick={() => document.getElementById('order-ticket-panel')?.scrollIntoView({ behavior: 'smooth' })}
+            className="w-full bg-gray-900 text-white rounded-2xl px-4 py-3 shadow-xl border border-gray-800 flex items-center justify-between text-xs sm:text-sm font-bold"
+          >
+            <span>
+              {cart.reduce((s, c) => s + c.quantity, 0)} item(s) • Table {selectedTableNo ?? '?'}
+            </span>
+            <span className="bg-orange-500 text-white px-3 py-1 rounded-xl font-extrabold">
+              Review {formatCurrency(total)} ↓
+            </span>
+          </button>
+        </div>
+      )}
     </div>
   );
 }

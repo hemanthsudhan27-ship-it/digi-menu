@@ -230,7 +230,7 @@ ${bill.items.map((i) => `      ${i.name.padEnd(20)} x${i.quantity}  ${formatCurr
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <button
             onClick={loadBillingData}
             className="inline-flex items-center gap-1.5 text-xs font-semibold bg-white border border-gray-200 hover:bg-gray-50 text-gray-700 px-3 py-2 rounded-lg shadow-sm"
@@ -239,10 +239,10 @@ ${bill.items.map((i) => `      ${i.name.padEnd(20)} x${i.quantity}  ${formatCurr
             Refresh
           </button>
 
-          <div className="flex items-center bg-gray-200/80 p-1 rounded-xl text-xs font-bold">
+          <div className="flex items-center bg-gray-200/80 p-1 rounded-xl text-xs font-bold max-w-full overflow-x-auto">
             <button
               onClick={() => setActiveTab('active')}
-              className={`px-4 py-2 rounded-lg transition-all ${
+              className={`px-3 sm:px-4 py-2 rounded-lg whitespace-nowrap transition-all ${
                 activeTab === 'active' ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-600 hover:text-gray-900'
               }`}
             >
@@ -250,7 +250,7 @@ ${bill.items.map((i) => `      ${i.name.padEnd(20)} x${i.quantity}  ${formatCurr
             </button>
             <button
               onClick={() => setActiveTab('history')}
-              className={`px-4 py-2 rounded-lg transition-all ${
+              className={`px-3 sm:px-4 py-2 rounded-lg whitespace-nowrap transition-all ${
                 activeTab === 'history' ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-600 hover:text-gray-900'
               }`}
             >
@@ -440,16 +440,16 @@ ${bill.items.map((i) => `      ${i.name.padEnd(20)} x${i.quantity}  ${formatCurr
       {/* Tab Content: Settled History */}
       {activeTab === 'history' && (
         <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
-          <div className="p-4 border-b border-gray-100 flex items-center justify-between">
+          <div className="p-4 border-b border-gray-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <h3 className="font-bold text-gray-800 text-sm">Settled Bills Record</h3>
-            <div className="relative">
+            <div className="relative w-full sm:w-56">
               <Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-gray-400" />
               <input
                 type="text"
                 placeholder="Search table or order..."
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
-                className="pl-8 pr-3 py-1.5 text-xs border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-400"
+                className="w-full pl-8 pr-3 py-1.5 text-base sm:text-xs border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-400"
               />
             </div>
           </div>
@@ -459,8 +459,55 @@ ${bill.items.map((i) => `      ${i.name.padEnd(20)} x${i.quantity}  ${formatCurr
               <p className="text-sm font-medium">No settled bills recorded yet.</p>
             </div>
           ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-xs text-left">
+            <>
+              {/* Mobile Settled Cards (< md) */}
+              <div className="md:hidden divide-y divide-gray-100">
+                {settledOrders
+                  .filter(
+                    (o) =>
+                      o.orderNumber.toLowerCase().includes(searchTerm.toLowerCase()) ||
+                      String(o.tableNo).includes(searchTerm)
+                  )
+                  .map((o) => {
+                    const tax = calcTax(o.totalAmount);
+                    const grandTotal = o.totalAmount + tax;
+                    return (
+                      <div key={o.id} className="p-4 flex items-center justify-between gap-3">
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <span className="font-bold text-sm text-gray-900">Table {o.tableNo}</span>
+                            <span className="font-mono text-xs text-gray-500">{o.orderNumber}</span>
+                          </div>
+                          <p className="text-xs text-gray-500 mt-0.5">
+                            {o.items.length} items · <span className="uppercase font-semibold">{o.paymentMethod}</span> ·{' '}
+                            {o.updatedAt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                          </p>
+                          <p className="text-sm font-bold text-gray-900 mt-1">{formatCurrency(grandTotal)}</p>
+                        </div>
+                        <button
+                          onClick={() =>
+                            handlePrint({
+                              tableNumber: o.tableNo,
+                              orderLabel: o.orderNumber,
+                              items: o.items,
+                              subtotal: o.totalAmount,
+                              tax,
+                              total: grandTotal,
+                              paymentMethod: o.paymentMethod,
+                            })
+                          }
+                          className="inline-flex items-center gap-1 px-3 py-2 rounded-lg bg-orange-50 text-orange-600 hover:bg-orange-100 font-semibold text-xs flex-shrink-0"
+                        >
+                          <Printer size={13} /> Print
+                        </button>
+                      </div>
+                    );
+                  })}
+              </div>
+
+              {/* Tablet & Desktop Table (>= md) */}
+              <div className="hidden md:block overflow-x-auto">
+                <table className="w-full min-w-[640px] text-xs text-left">
                 <thead className="bg-gray-50 text-gray-500 font-bold uppercase tracking-wider border-b border-gray-100">
                   <tr>
                     <th className="px-4 py-3">Order</th>
@@ -519,7 +566,8 @@ ${bill.items.map((i) => `      ${i.name.padEnd(20)} x${i.quantity}  ${formatCurr
                     })}
                 </tbody>
               </table>
-            </div>
+              </div>
+            </>
           )}
         </div>
       )}

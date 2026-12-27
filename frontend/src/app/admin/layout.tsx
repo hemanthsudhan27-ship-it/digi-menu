@@ -17,6 +17,7 @@ import {
   Users,
   ShoppingBag,
   ShieldAlert,
+  Menu,
 } from 'lucide-react';
 import { getSocket } from '@/lib/socket';
 import { getAdminProfile, getAuthToken, logoutAdmin } from '@/lib/api';
@@ -49,6 +50,16 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   const [adminUser, setAdminUser] = useState<AdminUser | null>(null);
   const [hasToken, setHasToken] = useState(false);
   const [profileLoaded, setProfileLoaded] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  useEffect(() => {
+    if (!mobileMenuOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setMobileMenuOpen(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [mobileMenuOpen]);
 
   useEffect(() => {
     if (isLoginPage) return;
@@ -195,45 +206,18 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     waiter: 'bg-orange-600 border-orange-400',
   };
 
-  return (
-    <div className="flex h-screen bg-gray-100 font-sans">
-      {/* Live Role-Targeted Toast Alerts */}
-      {toasts.length > 0 && (
-        <div className="fixed top-4 right-4 z-50 space-y-2 max-w-xs w-full print:hidden">
-          {toasts.map((toast) => (
-            <div
-              key={toast.id}
-              className={`rounded-xl shadow-lg p-3.5 text-white flex items-start justify-between gap-2 border ${toastStyles[toast.type]}`}
-            >
-              <div className="flex items-start gap-2.5">
-                <Bell size={16} className="mt-0.5 flex-shrink-0 animate-bounce" />
-                <div>
-                  <p className="text-xs font-bold">{toast.title}</p>
-                  <p className="text-[11px] opacity-95">{toast.subtitle}</p>
-                </div>
-              </div>
-              <button
-                onClick={() => setToasts((prev) => prev.filter((t) => t.id !== toast.id))}
-                className="opacity-70 hover:opacity-100"
-              >
-                <X size={14} />
-              </button>
-            </div>
-          ))}
-        </div>
-      )}
-
-      {/* Sidebar */}
-      <aside className="w-64 flex-shrink-0 bg-gray-900 text-white flex flex-col print:hidden">
-        <div className="px-6 py-5 border-b border-gray-700">
+  const renderSidebarInner = (onNavigate?: () => void) => (
+    <>
+      <div className="px-6 py-5 border-b border-gray-700 flex items-start justify-between gap-2">
+        <div className="min-w-0 flex-1">
           <h1 className="text-xl font-bold text-white tracking-tight">☕ DigiMenu</h1>
           <div className="flex items-center gap-2 mt-1">
             <span
-              className={`w-2 h-2 rounded-full ${
+              className={`w-2 h-2 rounded-full flex-shrink-0 ${
                 socketConnected ? 'bg-green-400 animate-pulse' : 'bg-gray-500'
               }`}
             />
-            <p className="text-xs text-gray-400">
+            <p className="text-xs text-gray-400 truncate">
               {socketConnected ? 'Live Sync Connected' : 'Store Portal'}
             </p>
           </div>
@@ -249,55 +233,157 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
             </div>
           )}
         </div>
+        {onNavigate && (
+          <button
+            type="button"
+            onClick={onNavigate}
+            aria-label="Close navigation menu"
+            className="lg:hidden p-2 text-gray-400 hover:text-white rounded-lg hover:bg-gray-800"
+          >
+            <X size={20} />
+          </button>
+        )}
+      </div>
 
-        {/* Role-Filtered Navigation */}
-        <nav className="flex-1 px-3 py-4 space-y-1">
-          {visibleNavItems.map(({ href, label, icon: Icon }) => {
-            const isActive =
-              href === '/admin' ? pathname === '/admin' : pathname.startsWith(href);
-            return (
-              <Link
-                key={href}
-                href={href}
-                className={`flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors
-                  ${isActive
-                    ? 'bg-orange-500 text-white'
-                    : 'text-gray-300 hover:bg-gray-800 hover:text-white'
-                  }`}
-              >
-                <Icon size={18} />
-                {label}
-              </Link>
-            );
-          })}
-        </nav>
-
-        {/* Footer / Auth Switch */}
-        <div className="px-4 py-4 border-t border-gray-700 space-y-2">
-          {hasToken ? (
-            <button
-              onClick={handleLogout}
-              className="w-full flex items-center justify-center gap-2 text-xs font-semibold bg-gray-800 hover:bg-gray-700 text-gray-200 py-2 rounded-lg transition-colors"
-            >
-              <LogOut size={14} /> Sign Out / Switch User
-            </button>
-          ) : (
+      {/* Role-Filtered Navigation */}
+      <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-1">
+        {visibleNavItems.map(({ href, label, icon: Icon }) => {
+          const isActive =
+            href === '/admin' ? pathname === '/admin' : pathname.startsWith(href);
+          return (
             <Link
-              href="/admin/login"
-              className="w-full flex items-center justify-center gap-2 text-xs font-semibold bg-gray-800 hover:bg-gray-700 text-orange-300 py-2 rounded-lg transition-colors"
+              key={href}
+              href={href}
+              onClick={onNavigate}
+              className={`flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors
+                ${isActive
+                  ? 'bg-orange-500 text-white'
+                  : 'text-gray-300 hover:bg-gray-800 hover:text-white'
+                }`}
             >
-              <LogIn size={14} /> Staff / Owner Sign In
+              <Icon size={18} className="flex-shrink-0" />
+              <span className="truncate">{label}</span>
             </Link>
-          )}
-          <p className="text-[11px] text-gray-500 text-center">Cafe QR Menu v1.0</p>
+          );
+        })}
+      </nav>
+
+      {/* Footer / Auth Switch */}
+      <div className="px-4 py-4 border-t border-gray-700 space-y-2">
+        {hasToken ? (
+          <button
+            onClick={() => {
+              onNavigate?.();
+              handleLogout();
+            }}
+            className="w-full flex items-center justify-center gap-2 text-xs font-semibold bg-gray-800 hover:bg-gray-700 text-gray-200 py-2.5 rounded-lg transition-colors"
+          >
+            <LogOut size={14} /> Sign Out / Switch User
+          </button>
+        ) : (
+          <Link
+            href="/admin/login"
+            onClick={onNavigate}
+            className="w-full flex items-center justify-center gap-2 text-xs font-semibold bg-gray-800 hover:bg-gray-700 text-orange-300 py-2.5 rounded-lg transition-colors"
+          >
+            <LogIn size={14} /> Staff / Owner Sign In
+          </Link>
+        )}
+        <p className="text-[11px] text-gray-500 text-center">Cafe QR Menu v1.0</p>
+      </div>
+    </>
+  );
+
+  return (
+    <div className="min-h-dvh lg:h-dvh flex flex-col lg:flex-row bg-gray-100 font-sans">
+      {/* Live Role-Targeted Toast Alerts */}
+      {toasts.length > 0 && (
+        <div className="fixed top-4 inset-x-3 sm:inset-x-auto sm:right-4 z-50 space-y-2 sm:max-w-xs w-auto sm:w-full print:hidden">
+          {toasts.map((toast) => (
+            <div
+              key={toast.id}
+              className={`rounded-xl shadow-lg p-3.5 text-white flex items-start justify-between gap-2 border ${toastStyles[toast.type]}`}
+            >
+              <div className="flex items-start gap-2.5 min-w-0">
+                <Bell size={16} className="mt-0.5 flex-shrink-0 animate-bounce" />
+                <div className="min-w-0">
+                  <p className="text-xs font-bold break-words">{toast.title}</p>
+                  <p className="text-[11px] opacity-95 break-words">{toast.subtitle}</p>
+                </div>
+              </div>
+              <button
+                onClick={() => setToasts((prev) => prev.filter((t) => t.id !== toast.id))}
+                aria-label="Dismiss notification"
+                className="opacity-70 hover:opacity-100 p-0.5 flex-shrink-0"
+              >
+                <X size={14} />
+              </button>
+            </div>
+          ))}
         </div>
+      )}
+
+      {/* Mobile & Portrait Tablet Header Bar (< lg) */}
+      <header className="lg:hidden sticky top-0 z-30 bg-gray-900 text-white px-4 py-3 flex items-center justify-between gap-3 border-b border-gray-800 print:hidden">
+        <div className="flex items-center gap-3 min-w-0">
+          <button
+            type="button"
+            onClick={() => setMobileMenuOpen(true)}
+            aria-label="Open navigation menu"
+            aria-expanded={mobileMenuOpen}
+            className="p-2 -ml-1 rounded-lg bg-gray-800 hover:bg-gray-700 text-white flex-shrink-0"
+          >
+            <Menu size={20} />
+          </button>
+          <div className="min-w-0">
+            <div className="flex items-center gap-2">
+              <span className="font-bold text-base tracking-tight">☕ DigiMenu</span>
+              <span
+                className={`w-2 h-2 rounded-full flex-shrink-0 ${
+                  socketConnected ? 'bg-green-400 animate-pulse' : 'bg-gray-500'
+                }`}
+                title={socketConnected ? 'Live Sync Connected' : 'Offline'}
+              />
+            </div>
+            {adminUser?.store && (
+              <p className="text-[11px] text-orange-300 truncate">
+                {adminUser.store.name} • <span className="uppercase font-bold">{adminUser.role}</span>
+              </p>
+            )}
+          </div>
+        </div>
+
+        <Link
+          href={hasToken ? '/admin/orders' : '/admin/login'}
+          className="text-xs font-semibold px-3 py-1.5 rounded-lg bg-gray-800 text-gray-200 hover:bg-gray-700 flex-shrink-0"
+        >
+          {hasToken ? currentRole.toUpperCase() : 'Sign In'}
+        </Link>
+      </header>
+
+      {/* Mobile Slide-Over Navigation Drawer (< lg) */}
+      {mobileMenuOpen && (
+        <div className="fixed inset-0 z-50 flex lg:hidden print:hidden" role="dialog" aria-modal="true" aria-label="Store Admin Navigation">
+          <div
+            className="fixed inset-0 bg-black/60 backdrop-blur-xs"
+            onClick={() => setMobileMenuOpen(false)}
+          />
+          <aside className="relative w-72 max-w-[85vw] bg-gray-900 text-white flex flex-col h-full shadow-2xl">
+            {renderSidebarInner(() => setMobileMenuOpen(false))}
+          </aside>
+        </div>
+      )}
+
+      {/* Desktop Sidebar (>= lg) */}
+      <aside className="hidden lg:flex w-64 flex-shrink-0 bg-gray-900 text-white flex-col print:hidden">
+        {renderSidebarInner()}
       </aside>
 
       {/* Main Content with Role Route Guard */}
-      <main className="flex-1 overflow-auto">
-        <div className="p-6 max-w-7xl mx-auto">
+      <main className="flex-1 min-w-0 lg:overflow-auto">
+        <div className="p-4 sm:p-6 max-w-7xl 2xl:max-w-[1600px] mx-auto">
           {profileLoaded && !isRouteAllowed() ? (
-            <div className="bg-white rounded-2xl shadow-sm border border-red-200 p-8 max-w-md mx-auto mt-16 text-center">
+            <div className="bg-white rounded-2xl shadow-sm border border-red-200 p-6 sm:p-8 max-w-md mx-auto mt-8 sm:mt-16 text-center">
               <ShieldAlert size={44} className="text-red-500 mx-auto mb-3" />
               <h2 className="text-lg font-bold text-gray-900">Access Restricted</h2>
               <p className="text-xs text-gray-500 mt-1">

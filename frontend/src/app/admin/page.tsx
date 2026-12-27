@@ -133,16 +133,16 @@ export default function AdminDashboardPage() {
 
   return (
     <div>
-      <div className="flex items-center justify-between mb-6">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-6">
         <div>
-          <h2 className="text-2xl font-bold text-gray-800 mb-1">Dashboard</h2>
+          <h2 className="text-xl sm:text-2xl font-bold text-gray-800 mb-1">Dashboard</h2>
           <p className="text-sm text-gray-500">
             Live overview of your cafe&apos;s menu, tables, orders &amp; revenue.
           </p>
         </div>
         <button
           onClick={loadDashboard}
-          className="inline-flex items-center gap-1.5 text-xs font-semibold bg-white border border-gray-200 hover:bg-gray-50 text-gray-700 px-3 py-2 rounded-lg shadow-sm"
+          className="self-start sm:self-auto inline-flex items-center gap-1.5 text-xs font-semibold bg-white border border-gray-200 hover:bg-gray-50 text-gray-700 px-3 py-2 rounded-lg shadow-sm"
         >
           <RefreshCw size={14} className={loading ? 'animate-spin' : ''} />
           Refresh
@@ -187,50 +187,86 @@ export default function AdminDashboardPage() {
             {loading ? 'Loading recent orders...' : 'No orders yet.'}
           </p>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="text-left text-gray-500 border-b">
-                  <th className="pb-2 font-medium">Order</th>
-                  <th className="pb-2 font-medium">Table</th>
-                  <th className="pb-2 font-medium">Items</th>
-                  <th className="pb-2 font-medium">Total</th>
-                  <th className="pb-2 font-medium">Payment</th>
-                  <th className="pb-2 font-medium">Status</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-gray-50">
-                {orders.slice(0, 10).map((order) => (
-                  <tr key={order.id} className="hover:bg-gray-50">
-                    <td className="py-3 font-mono text-xs text-gray-600">{order.orderNumber}</td>
-                    <td className="py-3 font-semibold">Table {order.tableNo || '?'}</td>
-                    <td className="py-3 text-gray-600">{order.items.length} items</td>
-                    <td className="py-3 font-semibold">{formatCurrency(order.totalAmount)}</td>
-                    <td className="py-3">
-                      <span
-                        className={`px-2 py-0.5 rounded-full text-xs font-medium capitalize ${
-                          order.paymentStatus === 'paid'
-                            ? 'bg-green-100 text-green-700'
-                            : 'bg-gray-100 text-gray-600'
-                        }`}
-                      >
-                        {order.paymentStatus === 'paid' ? `Paid (${order.paymentMethod})` : 'Pending'}
-                      </span>
-                    </td>
-                    <td className="py-3">
-                      <span
-                        className={`px-2 py-1 rounded-full text-xs font-medium capitalize ${getStatusColor(
-                          order.status
-                        )}`}
-                      >
-                        {order.status}
-                      </span>
-                    </td>
+          <>
+            {/* Mobile Compact Order Cards */}
+            <div className="sm:hidden divide-y divide-gray-100">
+              {orders.slice(0, 10).map((order) => (
+                <div key={order.id} className="py-3 flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2">
+                      <span className="font-semibold text-sm text-gray-900">Table {order.tableNo || '?'}</span>
+                      <span className="font-mono text-[11px] text-gray-500">{order.orderNumber}</span>
+                    </div>
+                    <p className="text-xs text-gray-500 mt-0.5">
+                      {order.items.length} items • {formatCurrency(order.totalAmount)}
+                    </p>
+                    <span
+                      className={`inline-block mt-1.5 px-2 py-0.5 rounded-full text-[11px] font-medium capitalize ${
+                        order.paymentStatus === 'paid'
+                          ? 'bg-green-100 text-green-700'
+                          : 'bg-gray-100 text-gray-600'
+                      }`}
+                    >
+                      {order.paymentStatus === 'paid' ? `Paid (${order.paymentMethod})` : 'Pending'}
+                    </span>
+                  </div>
+                  <span
+                    className={`px-2 py-1 rounded-full text-xs font-medium capitalize flex-shrink-0 ${getStatusColor(
+                      order.status
+                    )}`}
+                  >
+                    {order.status}
+                  </span>
+                </div>
+              ))}
+            </div>
+
+            {/* Tablet/Desktop Table */}
+            <div className="hidden sm:block overflow-x-auto">
+              <table className="w-full min-w-[540px] text-sm">
+                <thead>
+                  <tr className="text-left text-gray-500 border-b">
+                    <th className="pb-2 font-medium">Order</th>
+                    <th className="pb-2 font-medium">Table</th>
+                    <th className="pb-2 font-medium">Items</th>
+                    <th className="pb-2 font-medium">Total</th>
+                    <th className="pb-2 font-medium">Payment</th>
+                    <th className="pb-2 font-medium">Status</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody className="divide-y divide-gray-50">
+                  {orders.slice(0, 10).map((order) => (
+                    <tr key={order.id} className="hover:bg-gray-50">
+                      <td className="py-3 font-mono text-xs text-gray-600">{order.orderNumber}</td>
+                      <td className="py-3 font-semibold">Table {order.tableNo || '?'}</td>
+                      <td className="py-3 text-gray-600">{order.items.length} items</td>
+                      <td className="py-3 font-semibold">{formatCurrency(order.totalAmount)}</td>
+                      <td className="py-3">
+                        <span
+                          className={`px-2 py-0.5 rounded-full text-xs font-medium capitalize ${
+                            order.paymentStatus === 'paid'
+                              ? 'bg-green-100 text-green-700'
+                              : 'bg-gray-100 text-gray-600'
+                          }`}
+                        >
+                          {order.paymentStatus === 'paid' ? `Paid (${order.paymentMethod})` : 'Pending'}
+                        </span>
+                      </td>
+                      <td className="py-3">
+                        <span
+                          className={`px-2 py-1 rounded-full text-xs font-medium capitalize ${getStatusColor(
+                            order.status
+                          )}`}
+                        >
+                          {order.status}
+                        </span>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </>
         )}
       </div>
     </div>
