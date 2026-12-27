@@ -18,17 +18,24 @@ import {
   ShoppingBag,
   ShieldAlert,
   Menu,
+  BarChart3,
 } from 'lucide-react';
 import { getSocket } from '@/lib/socket';
 import { getAdminProfile, getAuthToken, logoutAdmin } from '@/lib/api';
+import {
+  NotificationProvider,
+  useStoreNotifications,
+} from '@/components/notifications/NotificationContext';
 import type { AdminUser, WaiterCallAlert } from '@/types';
 
 const allNavItems = [
   { href: '/admin', label: 'Dashboard', icon: LayoutDashboard, roles: ['admin'] },
   { href: '/admin/menu', label: 'Menu', icon: UtensilsCrossed, roles: ['admin', 'kitchen', 'server', 'staff'] },
   { href: '/admin/orders', label: 'Live Orders', icon: ClipboardList, roles: ['admin', 'kitchen', 'server', 'staff'] },
+  { href: '/admin/notifications', label: 'Notifications', icon: Bell, roles: ['admin', 'kitchen', 'server', 'staff'] },
   { href: '/admin/take-order', label: 'Take Order', icon: ShoppingBag, roles: ['admin', 'server'] },
   { href: '/admin/billing', label: 'Billing', icon: Receipt, roles: ['admin'] },
+  { href: '/admin/financials', label: 'Financials', icon: BarChart3, roles: ['admin'] },
   { href: '/admin/qr', label: 'Tables & QR', icon: QrCode, roles: ['admin'] },
   { href: '/admin/staff', label: 'Staff', icon: Users, roles: ['admin'] },
 ];
@@ -45,21 +52,9 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   const router = useRouter();
   const isLoginPage = pathname === '/admin/login';
 
-  const [toasts, setToasts] = useState<AdminToast[]>([]);
-  const [socketConnected, setSocketConnected] = useState(false);
   const [adminUser, setAdminUser] = useState<AdminUser | null>(null);
   const [hasToken, setHasToken] = useState(false);
   const [profileLoaded, setProfileLoaded] = useState(false);
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-
-  useEffect(() => {
-    if (!mobileMenuOpen) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setMobileMenuOpen(false);
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [mobileMenuOpen]);
 
   useEffect(() => {
     if (isLoginPage) return;
@@ -89,11 +84,61 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     };
   }, [isLoginPage, pathname]);
 
+  if (isLoginPage) {
+    return <>{children}</>;
+  }
+
+  return (
+    <NotificationProvider storeId={adminUser?.storeId || adminUser?.store?.id}>
+      <AdminShellContent
+        pathname={pathname}
+        adminUser={adminUser}
+        hasToken={hasToken}
+        profileLoaded={profileLoaded}
+        onLoggedOut={() => {
+          setAdminUser(null);
+          setHasToken(false);
+          router.push('/admin/login');
+        }}
+      >
+        {children}
+      </AdminShellContent>
+    </NotificationProvider>
+  );
+}
+
+function AdminShellContent({
+  pathname,
+  adminUser,
+  hasToken,
+  profileLoaded,
+  onLoggedOut,
+  children,
+}: {
+  pathname: string;
+  adminUser: AdminUser | null;
+  hasToken: boolean;
+  profileLoaded: boolean;
+  onLoggedOut: () => void;
+  children: React.ReactNode;
+}) {
+  const { unreadCount } = useStoreNotifications();
+  const [toasts, setToasts] = useState<AdminToast[]>([]);
+  const [socketConnected, setSocketConnected] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  useEffect(() => {
+    if (!mobileMenuOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setMobileMenuOpen(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [mobileMenuOpen]);
+
   const currentRole = adminUser?.role || 'admin';
 
   useEffect(() => {
-    if (isLoginPage) return;
-
     const socket = getSocket();
     const storeId = adminUser?.storeId || adminUser?.store?.id;
 
@@ -153,13 +198,13 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
       );
     };
 
-    // Servers & Owner get customer waiter assistance calls
+    // Customer waiter / bill calls alert staff & owner
     const onWaiterCalled = (alert: WaiterCallAlert) => {
-      if (!['admin', 'server', 'staff'].includes(currentRole)) return;
+      if (!['admin', 'server', 'staff', 'kitchen'].includes(currentRole)) return;
       pushToast(
         {
           id: `waiter-${Date.now()}-${Math.random()}`,
-          title: `🛎️ Table ${alert.tableId} Assistance`,
+          title: `🛎️ Table ${alert.tableId} Customer Request`,
           subtitle: alert.reason,
           type: 'waiter',
         },
@@ -179,11 +224,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
       socket.off('order_ready', onOrderReady);
       socket.off('waiter_called', onWaiterCalled);
     };
-  }, [isLoginPage, adminUser?.storeId, adminUser?.store?.id, currentRole]);
-
-  if (isLoginPage) {
-    return <>{children}</>;
-  }
+  }, [adminUser?.storeId, adminUser?.store?.id, currentRole]);
 
   const visibleNavItems = allNavItems.filter((item) => item.roles.includes(currentRole));
 
@@ -197,9 +238,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
 
   const handleLogout = () => {
     logoutAdmin();
-    setAdminUser(null);
-    setHasToken(false);
-    router.push('/admin/login');
+    onLoggedOut();
   };
 
   const toastStyles: Record<AdminToast['type'], string> = {
@@ -257,14 +296,25 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
               key={href}
               href={href}
               onClick={onNavigate}
-              className={`flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors
+              className={`flex items-center justify-between gap-2 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors
                 ${isActive
                   ? 'bg-orange-500 text-white'
                   : 'text-gray-300 hover:bg-gray-800 hover:text-white'
                 }`}
             >
-              <Icon size={18} className="flex-shrink-0" />
-              <span className="truncate">{label}</span>
+              <span className="flex items-center gap-3 min-w-0">
+                <Icon size={18} className="flex-shrink-0" />
+                <span className="truncate">{label}</span>
+              </span>
+              {href === '/admin/notifications' && unreadCount > 0 && (
+                <span
+                  className={`text-[11px] font-bold px-2 py-0.5 rounded-full flex-shrink-0 ${
+                    isActive ? 'bg-white text-orange-600' : 'bg-orange-500 text-white'
+                  }`}
+                >
+                  {unreadCount > 99 ? '99+' : unreadCount}
+                </span>
+              )}
             </Link>
           );
         })}
@@ -355,12 +405,26 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
           </div>
         </div>
 
-        <Link
-          href={hasToken ? '/admin/orders' : '/admin/login'}
-          className="text-xs font-semibold px-3 py-1.5 rounded-lg bg-gray-800 text-gray-200 hover:bg-gray-700 flex-shrink-0"
-        >
-          {hasToken ? currentRole.toUpperCase() : 'Sign In'}
-        </Link>
+        <div className="flex items-center gap-2 flex-shrink-0">
+          <Link
+            href="/admin/notifications"
+            aria-label="Customer Notifications"
+            className="relative p-2 rounded-lg bg-gray-800 hover:bg-gray-700 text-white"
+          >
+            <Bell size={18} />
+            {unreadCount > 0 && (
+              <span className="absolute -top-1 -right-1 bg-orange-500 text-white text-[10px] font-bold min-w-[18px] h-[18px] px-1 rounded-full flex items-center justify-center">
+                {unreadCount > 99 ? '99+' : unreadCount}
+              </span>
+            )}
+          </Link>
+          <Link
+            href={hasToken ? '/admin/orders' : '/admin/login'}
+            className="text-xs font-semibold px-3 py-1.5 rounded-lg bg-gray-800 text-gray-200 hover:bg-gray-700"
+          >
+            {hasToken ? currentRole.toUpperCase() : 'Sign In'}
+          </Link>
+        </div>
       </header>
 
       {/* Mobile Slide-Over Navigation Drawer (< lg) */}

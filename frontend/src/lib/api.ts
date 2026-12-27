@@ -7,12 +7,15 @@ import type {
   BackendOrderStatus,
   BillingSummary,
   CategoryRecord,
+  FinancialPeriod,
+  FinancialReport,
   MenuItem,
   Order,
   PublicStoreWithTables,
   StaffRole,
   StoreInfo,
   StoreStaff,
+  StoreNotification,
   Table,
 } from '@/types';
 import { reconnectSocketWithAuth } from '@/lib/socket';
@@ -460,6 +463,12 @@ export async function fetchBillingSummary(): Promise<BillingSummary> {
   return apiRequest<BillingSummary>('/billing/summary');
 }
 
+export async function fetchFinancialReport(
+  period: FinancialPeriod = 'monthly'
+): Promise<FinancialReport> {
+  return apiRequest<FinancialReport>(`/billing/financials?period=${encodeURIComponent(period)}`);
+}
+
 // =============================================
 // Store Staff API (Owner only)
 // =============================================
@@ -498,5 +507,30 @@ export async function updateStaff(
 export async function deleteStaff(id: string): Promise<void> {
   await apiRequest<unknown>(`/staff/${id}`, {
     method: 'DELETE',
+  });
+}
+
+// =============================================
+// Store Notifications API (All Staff & Owner)
+// =============================================
+
+export async function fetchNotifications(): Promise<StoreNotification[]> {
+  return apiRequest<StoreNotification[]>('/notifications');
+}
+
+export async function markNotificationRead(
+  id: string,
+  resolved = true
+): Promise<StoreNotification> {
+  return apiRequest<StoreNotification>(`/notifications/${encodeURIComponent(id)}/read`, {
+    method: 'PATCH',
+    body: JSON.stringify({ resolved }),
+  });
+}
+
+export async function markAllNotificationsRead(): Promise<StoreNotification[]> {
+  return apiRequest<StoreNotification[]>('/notifications/read-all', {
+    method: 'PATCH',
+    body: JSON.stringify({}),
   });
 }

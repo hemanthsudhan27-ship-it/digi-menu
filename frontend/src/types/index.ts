@@ -162,3 +162,101 @@ export interface AdminUser {
   storeId?: string | null;
   store?: StoreInfo | null;
 }
+
+export type StoreNotificationType = 'waiter_call' | 'bill_request' | 'new_order' | 'order_ready';
+
+export interface StoreNotification {
+  id: string;
+  storeId: string;
+  type: StoreNotificationType;
+  title: string;
+  message: string;
+  tableNo?: string | number | null;
+  orderNumber?: string | null;
+  reason?: string | null;
+  source: 'customer' | 'kitchen' | 'system' | string;
+  read: boolean;
+  resolved: boolean;
+  resolvedBy?: string | null;
+  createdAt: string;
+}
+
+export type FinancialPeriod = 'daily' | 'weekly' | 'monthly' | 'all';
+
+export interface FinancialItemPerformance {
+  menuItemId: string | null;
+  name: string;
+  category: string;
+  storeName?: string | null;
+  price: number;
+  inStock: boolean;
+  isVeg: boolean;
+  unitsSold: number;
+  orderAppearances: number;
+  revenue: number;
+  revenueSharePct: number;
+  reviewReason?: string;
+}
+
+export interface FinancialReport {
+  period: FinancialPeriod;
+  periodLabel: string;
+  range: {
+    start: string | null;
+    end: string;
+  };
+  summary: {
+    totalOrders: number;
+    validOrders: number;
+    paidOrders: number;
+    unpaidOrders: number;
+    cancelledOrders: number;
+    grossSubtotal: number;
+    paidSubtotal: number;
+    paidGst: number;
+    paidGrandTotal: number;
+    pendingSubtotal: number;
+    pendingGrandTotal: number;
+    cancelledAmount: number;
+    averageOrderValue: number;
+    previousPaidRevenue: number;
+    revenueGrowthPct: number | null;
+    orderGrowthPct: number | null;
+    peakHourLabel: string;
+  };
+  paymentMethods: {
+    method: 'cash' | 'upi' | 'card';
+    count: number;
+    subtotal: number;
+    gst: number;
+    grandTotal: number;
+    sharePct: number;
+  }[];
+  orderStatuses: {
+    status: string;
+    count: number;
+    amount: number;
+  }[];
+  trend: {
+    key: string;
+    label: string;
+    orders: number;
+    paidRevenue: number;
+    gst: number;
+    grossSubtotal: number;
+  }[];
+  categories: {
+    category: string;
+    unitsSold: number;
+    revenue: number;
+    sharePct: number;
+  }[];
+  topPerformers: FinancialItemPerformance[];
+  needsReview: FinancialItemPerformance[];
+  peakHours: {
+    hour: number;
+    label: string;
+    orders: number;
+    revenue: number;
+  }[];
+}

@@ -1,4 +1,5 @@
 const { prisma } = require('../config/db');
+const { getPeriodRange, buildFinancialReport } = require('../utils/financialReportBuilder');
 
 // @desc    Get invoice / bill details for an order
 // @route   GET /api/billing/order/:orderId
@@ -147,6 +148,65 @@ exports.getBillingSummary = async (req, res, next) => {
         paymentBreakdown,
       },
     });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// @desc    Comprehensive Daily/Weekly/Monthly/All-Time financial report (Store-scoped)
+// @route   GET /api/billing/financials?period=daily|weekly|monthly|all
+// @access  Private (Store Admin)
+exports.getFinancialReport = async (req, res, next) => {
+  try {
+    const storeId = req.user.storeId;
+    const periodInfo = getPeriodRange(req.query.period || 'monthly');
+
+    const orderWhere = { storeId };
+    if (periodInfo.start) {
+      orderWhere.createdAt = { gte: periodInfo.start, lte: periodInfo.end };
+    }
+
+    const prevWhere = periodInfo.prevStart
+      ? { storeId, createdAt: { gte: periodInfo.prevStart, lte: periodInfo.prevEnd } }
+      : null;
+
+    const [orders, previousOrders, menuItems] = await Promise.all([
+      prisma.order.findMany({
+        where: orderWhere,
+        include: {
+          items: {
+            include: {
+              menuItem: {
+                select: {
+                  id: true,
+                  category: { select: { name: true } },
+                },
+              },
+            },
+          },
+        },
+        orderBy: { createdAt: 'desc' },
+      }),
+      prevWhere
+        ? prisma.order.findMany({
+            where: prevWhere,
+            select: { id: true, totalAmount: true, status: true, paymentStatus: true },
+          })
+        : Promise.resolve([]),
+      prisma.menuItem.findMany({
+        where: { storeId },
+        include: { category: { select: { name: true } } },
+      }),
+    ]);
+
+    const report = buildFinancialReport({
+      periodInfo,
+      orders,
+      previousOrders,
+      menuItems,
+    });
+
+    res.status(200).json({ success: true, data: report });
   } catch (error) {
     next(error);
   }

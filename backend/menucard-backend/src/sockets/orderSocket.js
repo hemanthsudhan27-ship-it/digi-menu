@@ -1,4 +1,5 @@
 const jwt = require('jsonwebtoken');
+const { recordNotification } = require('../utils/notificationStore');
 
 let ioInstance = null;
 const JWT_SECRET = process.env.JWT_SECRET || 'super_secret_jwt_key_cafe_menu_2026';
@@ -65,15 +66,41 @@ const initOrderSocket = (io) => {
     });
 
     // Customer requests waiter assistance or final bill
-    socket.on('call_waiter', (payload) => {
+    socket.on('call_waiter', async (payload) => {
       const enriched = {
         ...payload,
         timestamp: new Date().toISOString(),
       };
-      if (payload?.storeId) {
-        io.to(`admin_room_${payload.storeId}`).emit('waiter_called', enriched);
-      } else {
-        io.to('admin_room').emit('waiter_called', enriched);
+      const tableMatch = String(payload?.tableId || '').match(/\d+/);
+      const tableNo = tableMatch ? tableMatch[0] : payload?.tableId || '?';
+      const reasonText = payload?.reason || 'Customer Assistance';
+      const isBillRequest = String(reasonText).toLowerCase().includes('bill');
+
+      try {
+        const notif = await recordNotification({
+          storeId: payload?.storeId,
+          storeSlug: payload?.storeSlug,
+          type: isBillRequest ? 'bill_request' : 'waiter_call',
+          title: isBillRequest
+            ? `Final Bill Requested • Table ${tableNo}`
+            : `Table ${tableNo} Requested Help`,
+          message: reasonText,
+          tableNo,
+          reason: reasonText,
+          source: 'customer',
+        });
+
+        const targetRooms = [`admin_room_${notif.storeId}`];
+        if (!payload?.storeId) targetRooms.push('admin_room');
+        io.to(targetRooms).emit('waiter_called', enriched);
+        io.to(targetRooms).emit('store_notification', notif);
+      } catch (err) {
+        console.warn('[Socket] Failed to record call_waiter notification:', err.message);
+        if (payload?.storeId) {
+          io.to(`admin_room_${payload.storeId}`).emit('waiter_called', enriched);
+        } else {
+          io.to('admin_room').emit('waiter_called', enriched);
+        }
       }
     });
 
@@ -83,11 +110,29 @@ const initOrderSocket = (io) => {
   });
 };
 
+const emitStoreNotification = (adminRooms, notif) => {
+  if (!ioInstance || !notif || adminRooms.length === 0) return;
+  ioInstance.to(adminRooms).emit('store_notification', notif);
+};
+
 const emitNewOrder = (order) => {
   if (!ioInstance || !order) return;
   const adminRooms = getAdminRoomsForOrder(order);
   if (adminRooms.length > 0) {
     ioInstance.to(adminRooms).emit('new_order', order);
+    const tableNo = order.table?.tableNo ?? order.tableId ?? '?';
+    recordNotification({
+      id: `ord_notif_${order.id}`,
+      storeId: order.storeId,
+      type: 'new_order',
+      title: `New Customer Order ${order.orderNumber || ''}`.trim(),
+      message: `Table ${tableNo} ordered ${order.items?.length || 0} item(s)`,
+      tableNo,
+      orderNumber: order.orderNumber || null,
+      source: 'customer',
+    })
+      .then((notif) => emitStoreNotification(adminRooms, notif))
+      .catch(() => {});
   }
 };
 
@@ -98,6 +143,19 @@ const emitOrderStatusUpdate = (order) => {
     ioInstance.to(adminRooms).emit('order_status_updated', order);
     if (order.status === 'ready') {
       ioInstance.to(adminRooms).emit('order_ready', order);
+      const tableNo = order.table?.tableNo ?? order.tableId ?? '?';
+      recordNotification({
+        id: `ready_notif_${order.id}`,
+        storeId: order.storeId,
+        type: 'order_ready',
+        title: `Order Ready ${order.orderNumber || ''}`.trim(),
+        message: `Table ${tableNo} order is prepared and ready to serve`,
+        tableNo,
+        orderNumber: order.orderNumber || null,
+        source: 'kitchen',
+      })
+        .then((notif) => emitStoreNotification(adminRooms, notif))
+        .catch(() => {});
     }
   }
 
@@ -127,9 +185,21 @@ const emitMenuStockUpdate = (menuItem) => {
   ioInstance.emit('menu_stock_updated', menuItem);
 };
 
+const emitNotificationUpdated = (storeId, notification) => {
+  if (!ioInstance || !storeId || !notification) return;
+  ioInstance.to([`admin_room_${storeId}`, 'admin_room']).emit('store_notification_updated', notification);
+};
+
+const emitNotificationsReadAll = (storeId) => {
+  if (!ioInstance || !storeId) return;
+  ioInstance.to([`admin_room_${storeId}`, 'admin_room']).emit('store_notifications_read_all', { storeId });
+};
+
 module.exports = {
   initOrderSocket,
   emitNewOrder,
   emitOrderStatusUpdate,
   emitMenuStockUpdate,
+  emitNotificationUpdated,
+  emitNotificationsReadAll,
 };
