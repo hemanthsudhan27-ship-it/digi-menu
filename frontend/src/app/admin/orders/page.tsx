@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useCallback, useSyncExternalStore } from 'react';
 import Link from 'next/link';
-import { fetchOrders, updateOrderStatus, normalizeOrder, getAdminProfile } from '@/lib/api';
+import { fetchOrders, updateOrderStatus, normalizeOrder, getAdminProfile, upsertOrder } from '@/lib/api';
 import { getSocket } from '@/lib/socket';
 import type { Order, BackendOrderStatus } from '@/types';
 import { formatCurrency, timeAgo } from '@/lib/utils';
@@ -35,6 +35,31 @@ const badgeColors: Record<string, string> = {
 
 const emptySubscribe = () => () => {};
 
+function playNewOrderChime() {
+  if (typeof window === 'undefined') return;
+  try {
+    const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    if (!AudioCtx) return;
+    const ctx = new AudioCtx();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(880, ctx.currentTime);
+    osc.frequency.setValueAtTime(1174.66, ctx.currentTime + 0.11);
+    gain.gain.setValueAtTime(0.08, ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.35);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start();
+    osc.stop(ctx.currentTime + 0.36);
+    setTimeout(() => {
+      ctx.close().catch(() => {});
+    }, 450);
+  } catch {
+    // Ignore browser autoplay restrictions
+  }
+}
+
 export default function AdminOrdersPage() {
   const [orders, setOrders] = useState<Order[]>([]);
   const [loading, setLoading] = useState(true);
@@ -66,12 +91,30 @@ export default function AdminOrdersPage() {
 
   useEffect(() => {
     let active = true;
+    let storeId: string | undefined;
+    let role: string | undefined;
+    const socket = getSocket();
+
+    const syncMissedOrders = () => {
+      fetchOrders()
+        .then((data) => {
+          if (!active) return;
+          setOrders(data.filter((o) => !['completed', 'cancelled'].includes(o.status)));
+        })
+        .catch(() => {});
+    };
+
     Promise.all([fetchOrders(), getAdminProfile().catch(() => null)])
       .then(([data, profile]) => {
         if (!active) return;
         setOrders(data.filter((o) => !['completed', 'cancelled'].includes(o.status)));
-        if (profile?.role) setUserRole(profile.role);
+        if (profile?.role) {
+          role = profile.role;
+          setUserRole(profile.role);
+        }
         if (profile?.name) setUserName(profile.name);
+        storeId = profile?.storeId || profile?.store?.id;
+        socket.emit('join_admin', { storeId: storeId || undefined, role });
         setError(null);
       })
       .catch((err) => {
@@ -81,22 +124,14 @@ export default function AdminOrdersPage() {
       .finally(() => {
         if (active) setLoading(false);
       });
-    return () => {
-      active = false;
-    };
-  }, []);
-
-  // Real-time Socket.io sync
-  useEffect(() => {
-    const socket = getSocket();
 
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const handleNewOrder = (raw: any) => {
       const incoming = normalizeOrder(raw);
-      setOrders((prev) => {
-        if (prev.some((o) => o.id === incoming.id)) return prev;
-        return [incoming, ...prev];
-      });
+      setOrders((prev) => upsertOrder(prev, incoming));
+      if (!role || ['admin', 'kitchen', 'staff'].includes(role)) {
+        playNewOrderChime();
+      }
     };
 
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -106,19 +141,37 @@ export default function AdminOrdersPage() {
         if (['completed', 'cancelled'].includes(updated.status)) {
           return prev.filter((o) => o.id !== updated.id);
         }
-        const exists = prev.some((o) => o.id === updated.id);
-        return exists ? prev.map((o) => (o.id === updated.id ? updated : o)) : [updated, ...prev];
+        return upsertOrder(prev, updated);
       });
+    };
+
+    // Catch up missed events only when reconnecting or returning from sleep
+    const handleReconnect = () => {
+      socket.emit('join_admin', { storeId: storeId || undefined, role });
+      syncMissedOrders();
+    };
+
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'visible') {
+        if (!socket.connected) socket.connect();
+        socket.emit('join_admin', { storeId: storeId || undefined, role });
+        syncMissedOrders();
+      }
     };
 
     socket.on('new_order', handleNewOrder);
     socket.on('order_status_updated', handleStatusUpdated);
     socket.on('order_ready', handleStatusUpdated);
+    socket.io.on('reconnect', handleReconnect);
+    document.addEventListener('visibilitychange', handleVisibilityChange);
 
     return () => {
+      active = false;
       socket.off('new_order', handleNewOrder);
       socket.off('order_status_updated', handleStatusUpdated);
       socket.off('order_ready', handleStatusUpdated);
+      socket.io.off('reconnect', handleReconnect);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
     };
   }, []);
 

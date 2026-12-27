@@ -15,6 +15,7 @@ import type {
   StoreStaff,
   Table,
 } from '@/types';
+import { reconnectSocketWithAuth } from '@/lib/socket';
 
 const DEFAULT_API_URL = 'http://localhost:5000/api';
 const TOKEN_KEY = 'digimenu_admin_token';
@@ -50,6 +51,7 @@ export function setAuthToken(token: string | null): void {
   } else {
     sessionStorage.removeItem(TOKEN_KEY);
   }
+  reconnectSocketWithAuth();
 }
 
 export function logoutAdmin(): void {
@@ -204,6 +206,15 @@ export function normalizeOrder(raw: RawOrder): Order {
     createdAt: new Date(raw.createdAt),
     updatedAt: new Date(raw.updatedAt),
   };
+}
+
+/**
+ * Inserts a new order at the top or updates an existing order in-memory
+ * without firing redundant HTTP refetches on WebSocket push events.
+ */
+export function upsertOrder(prev: Order[], incoming: Order): Order[] {
+  const exists = prev.some((o) => o.id === incoming.id);
+  return exists ? prev.map((o) => (o.id === incoming.id ? incoming : o)) : [incoming, ...prev];
 }
 
 // =============================================

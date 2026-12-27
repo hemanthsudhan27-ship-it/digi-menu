@@ -6,6 +6,8 @@ import {
   fetchBillingSummary,
   recordOrderPayment,
   updateOrderStatus,
+  normalizeOrder,
+  upsertOrder,
 } from '@/lib/api';
 import { getSocket } from '@/lib/socket';
 import type { Order, BillingSummary, OrderItem } from '@/types';
@@ -90,19 +92,32 @@ export default function AdminBillingPage() {
     };
   }, [fetchAllBilling]);
 
-  // Listen for new or updated orders in real time
+  // Update active bills in-memory on socket events (0 extra HTTP calls per new order)
   useEffect(() => {
     const socket = getSocket();
-    const handleSync = () => {
-      loadBillingData();
+
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const handleNewOrder = (raw: any) => {
+      const incoming = normalizeOrder(raw);
+      setOrders((prev) => upsertOrder(prev, incoming));
     };
-    socket.on('new_order', handleSync);
-    socket.on('order_status_updated', handleSync);
+
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const handleStatusUpdated = (raw: any) => {
+      const updated = normalizeOrder(raw);
+      setOrders((prev) => upsertOrder(prev, updated));
+      if (updated.paymentStatus === 'paid') {
+        fetchBillingSummary().then(setSummary).catch(() => {});
+      }
+    };
+
+    socket.on('new_order', handleNewOrder);
+    socket.on('order_status_updated', handleStatusUpdated);
     return () => {
-      socket.off('new_order', handleSync);
-      socket.off('order_status_updated', handleSync);
+      socket.off('new_order', handleNewOrder);
+      socket.off('order_status_updated', handleStatusUpdated);
     };
-  }, [loadBillingData]);
+  }, []);
 
   // Group unpaid active orders by table
   const activeTableBills = useMemo<TableBillGroup[]>(() => {

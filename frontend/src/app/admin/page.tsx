@@ -6,6 +6,8 @@ import {
   fetchOrders,
   fetchTables,
   fetchBillingSummary,
+  normalizeOrder,
+  upsertOrder,
 } from '@/lib/api';
 import { getSocket } from '@/lib/socket';
 import type { MenuItem, Order, Table, BillingSummary } from '@/types';
@@ -78,19 +80,39 @@ export default function AdminDashboardPage() {
     };
   }, [fetchAllDashboard]);
 
-  // Auto-refresh on real-time socket order events
+  // Update orders & table occupancy in-memory on socket events (0 extra HTTP calls per new order)
   useEffect(() => {
     const socket = getSocket();
-    const handleSync = () => {
-      loadDashboard();
+
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const handleNewOrder = (raw: any) => {
+      const incoming = normalizeOrder(raw);
+      setOrders((prev) => upsertOrder(prev, incoming));
+      if (incoming.tableNo) {
+        setTables((prev) =>
+          prev.map((t) =>
+            t.number === incoming.tableNo ? { ...t, status: 'occupied', isOccupied: true } : t
+          )
+        );
+      }
     };
-    socket.on('new_order', handleSync);
-    socket.on('order_status_updated', handleSync);
+
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const handleStatusUpdated = (raw: any) => {
+      const updated = normalizeOrder(raw);
+      setOrders((prev) => upsertOrder(prev, updated));
+      if (updated.paymentStatus === 'paid') {
+        fetchBillingSummary().then(setSummary).catch(() => {});
+      }
+    };
+
+    socket.on('new_order', handleNewOrder);
+    socket.on('order_status_updated', handleStatusUpdated);
     return () => {
-      socket.off('new_order', handleSync);
-      socket.off('order_status_updated', handleSync);
+      socket.off('new_order', handleNewOrder);
+      socket.off('order_status_updated', handleStatusUpdated);
     };
-  }, [loadDashboard]);
+  }, []);
 
   const totalItems = menuItems.length;
   const outOfStockCount = menuItems.filter((i) => i.isOutOfStock).length;

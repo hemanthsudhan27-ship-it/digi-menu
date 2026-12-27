@@ -112,6 +112,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
 
     socket.on('connect', joinAdmin);
     socket.on('disconnect', onDisconnect);
+    socket.io.on('reconnect', joinAdmin);
 
     const pushToast = (toast: AdminToast, durationMs = 7000) => {
       setToasts((prev) => [toast, ...prev.slice(0, 3)]);
@@ -173,6 +174,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     return () => {
       socket.off('connect', joinAdmin);
       socket.off('disconnect', onDisconnect);
+      socket.io.off('reconnect', joinAdmin);
       socket.off('new_order', onNewOrder);
       socket.off('order_ready', onOrderReady);
       socket.off('waiter_called', onWaiterCalled);
